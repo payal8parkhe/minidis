@@ -107,6 +107,29 @@ class ConcurrencyEnginesAndStudioTest {
                         .build(), HttpResponse.BodyHandlers.ofString());
                 assertEquals(200, simFenced.statusCode());
                 assertTrue(simFenced.body().contains("\"corrupted\":false"));
+
+                // 6. Live TCP Virtual Thread connection controls (CONNECT / TRAFFIC / DISCONNECT)
+                var connResp = http.send(HttpRequest.newBuilder(URI.create(base + "/api/exec"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"command\":\"CONNECT 25\",\"sessionId\":\"t1\"}"))
+                        .build(), HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, connResp.statusCode());
+                assertTrue(connResp.body().contains("Opened 25 real TCP sockets"));
+                assertEquals(25, tcp.getMetrics().getActiveConnections());
+
+                var trafficResp = http.send(HttpRequest.newBuilder(URI.create(base + "/api/exec"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"command\":\"TRAFFIC 5\",\"sessionId\":\"t1\"}"))
+                        .build(), HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, trafficResp.statusCode());
+                assertTrue(trafficResp.body().contains("250 real RESP2 commands"));
+
+                var discResp = http.send(HttpRequest.newBuilder(URI.create(base + "/api/exec"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"command\":\"DISCONNECT\",\"sessionId\":\"t1\"}"))
+                        .build(), HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, discResp.statusCode());
+                assertTrue(discResp.body().contains("Closed 25 TCP connections"));
             }
         }
     }

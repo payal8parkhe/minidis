@@ -8,6 +8,7 @@ import com.you.minidis.protocol.RespEncoder;
 import com.you.minidis.protocol.RespParser;
 import com.you.minidis.protocol.RespValue;
 import com.you.minidis.server.ClientSession;
+import com.you.minidis.server.LiveConnectionManager;
 import com.you.minidis.server.TcpServer;
 import com.you.minidis.simulation.ZombieSimulator;
 import com.you.minidis.store.StorageEngine;
@@ -16,6 +17,7 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.management.ManagementFactory;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -39,6 +41,7 @@ public final class LiveStudioServer implements Closeable {
     private final int redisComparePort;
 
     private final ConcurrentHashMap<String, ClientSession> webSessions = new ConcurrentHashMap<>();
+    private final LiveConnectionManager liveConnections = new LiveConnectionManager();
     private final Semaphore benchmarkGate = new Semaphore(1);
 
     private HttpServer httpServer;
@@ -159,7 +162,8 @@ public final class LiveStudioServer implements Closeable {
         sb.append("\"expiresCount\":").append(tcpServer.getStorage().expiresCount()).append(',');
         sb.append("\"usedMemoryMb\":").append(String.format(Locale.US, "%.1f", usedMb)).append(',');
         sb.append("\"maxMemoryMb\":").append(String.format(Locale.US, "%.1f", maxMb)).append(',');
-        sb.append("\"activeJvmThreads\":").append(Thread.activeCount()).append(',');
+        sb.append("\"activeJvmThreads\":").append(ManagementFactory.getThreadMXBean().getThreadCount()).append(',');
+        sb.append("\"managedClients\":").append(liveConnections.openCount()).append(',');
         sb.append("\"redisCompareAvailable\":").append(redisAvailable).append(',');
 
         sb.append("\"opsHistory\":[");
@@ -236,6 +240,14 @@ public final class LiveStudioServer implements Closeable {
             }
             String cmdName = new String(tokens.getFirst(), StandardCharsets.UTF_8);
             List<byte[]> args = tokens.size() > 1 ? tokens.subList(1, tokens.size()) : List.of();
+            String upperCmd = cmdName.toUpperCase(Locale.ROOT);
+
+            // Built-in console TCP connection pool controls (real TCP sockets -> real server Virtual Threads!)
+            if ("CONNECT".equals(upperCmd) || "TRAFFIC".equals(upperCmd) || "DISCONNECT".equals(upperCmd)) {
+                handlePoolConsoleCommand(ex, upperCmd, args, session.isInMulti());
+                return;
+            }
+
             String wireRequest = visualizeWire(RespEncoder.encodeCommand(tokens));
 
             long t0 = System.nanoTime();
@@ -414,8 +426,62 @@ public final class LiveStudioServer implements Closeable {
         }
     }
 
+    private void handlePoolConsoleCommand(HttpExchange ex, String cmd, List<byte[]> args, boolean inMulti) throws IOException {
+        long t0 = System.nanoTime();
+        try {
+            int osThreads;
+            String out;
+            if ("CONNECT".equals(cmd)) {
+                int n = args.isEmpty() ? 100 : clampInt(new String(args.getFirst(), StandardCharsets.UTF_8), 100, 1, LiveConnectionManager.MAX_LIVE_CONNECTIONS);
+                var sum = liveConnections.openConnections("127.0.0.1", tcpServer.getBoundPort(), n);
+                osThreads = ManagementFactory.getThreadMXBean().getThreadCount();
+                int activeVt = tcpServer.getMetrics().getActiveConnections();
+                if (sum.opened() == 0 && sum.totalOpen() >= LiveConnectionManager.MAX_LIVE_CONNECTIONS) {
+                    out = "Already at cap (" + LiveConnectionManager.MAX_LIVE_CONNECTIONS + " live TCP connections). Run DISCONNECT first.";
+                } else {
+                    out = "Opened " + sum.opened() + " real TCP sockets to 127.0.0.1:" + tcpServer.getBoundPort()
+                            + " in " + sum.elapsedMs() + " ms (failed=" + sum.failed() + ")\n"
+                            + "Active virtual threads : " + activeVt + " (1 minidis-vt-* thread per client)\n"
+                            + "JVM OS platform threads: " + osThreads + " (run INFO or TRAFFIC next)";
+                }
+            } else if ("TRAFFIC".equals(cmd)) {
+                int rounds = args.isEmpty() ? 20 : clampInt(new String(args.getFirst(), StandardCharsets.UTF_8), 20, 1, 200);
+                if (liveConnections.openCount() == 0) {
+                    out = "No active TCP connections. Run CONNECT 100 first.";
+                } else {
+                    var sum = liveConnections.runTraffic(rounds);
+                    osThreads = ManagementFactory.getThreadMXBean().getThreadCount();
+                    out = "Ran " + String.format(Locale.US, "%,d", sum.totalCommands()) + " real RESP2 commands across "
+                            + sum.connectionsUsed() + " live virtual threads in " + sum.elapsedMs() + " ms\n"
+                            + "Throughput: " + String.format(Locale.US, "%,d", sum.opsPerSec()) + " ops/s"
+                            + " | P50: " + sum.p50Micros() + " µs | P99: " + sum.p99Micros() + " µs"
+                            + " | OS threads: " + osThreads + " | Errors: " + sum.errors();
+                }
+            } else {
+                int closed = liveConnections.closeAll();
+                Thread.sleep(40);
+                osThreads = ManagementFactory.getThreadMXBean().getThreadCount();
+                out = "Closed " + closed + " TCP connections.\n"
+                        + "Active virtual threads : " + tcpServer.getMetrics().getActiveConnections()
+                        + " | JVM OS platform threads: " + osThreads;
+            }
+            long elapsedUs = Math.max(1L, (System.nanoTime() - t0) / 1_000L);
+            String wireInfo = "TCP 127.0.0.1:" + tcpServer.getBoundPort() + " (" + tcpServer.getMetrics().getActiveConnections() + " active sockets)";
+            String json = "{\"ok\":true,\"output\":" + JsonUtil.escape(out)
+                    + ",\"wireRequest\":" + JsonUtil.escape(wireInfo)
+                    + ",\"wireResponse\":" + JsonUtil.escape("+OK")
+                    + ",\"latencyMicros\":" + elapsedUs
+                    + ",\"inMulti\":" + inMulti + "}";
+            sendJson(ex, 200, json);
+        } catch (Exception e) {
+            sendJson(ex, 200, "{\"ok\":false,\"output\":" + JsonUtil.escape("(error) " + e.getMessage())
+                    + ",\"wireRequest\":\"\",\"wireResponse\":\"\",\"latencyMicros\":0,\"inMulti\":" + inMulti + "}");
+        }
+    }
+
     @Override
     public void close() {
+        liveConnections.close();
         if (httpServer != null) {
             httpServer.stop(0);
         }

@@ -26,10 +26,11 @@
                 <div class="pane-bar">
                     <span class="pane-title">RESP2 Console</span>
                     <div class="examples">
-                        <button class="link-cmd" data-cmd="PING">PING</button>
+                        <button class="link-cmd" data-cmd="CONNECT 100">CONNECT 100</button>
+                        <button class="link-cmd" data-cmd="CONNECT 500">CONNECT 500</button>
+                        <button class="link-cmd" data-cmd="TRAFFIC">TRAFFIC</button>
                         <button class="link-cmd" data-cmd="INFO">INFO</button>
-                        <button class="link-cmd" data-cmd="ZREVRANGE leaderboard:global 0 -1 WITHSCORES">ZREVRANGE</button>
-                        <button class="link-cmd" data-cmd="HGETALL user:1001">HGETALL</button>
+                        <button class="link-cmd" data-cmd="DISCONNECT">DISCONNECT</button>
                         <button class="link-cmd muted" id="btn-clear">clear</button>
                     </div>
                 </div>

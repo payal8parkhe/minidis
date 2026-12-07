@@ -292,6 +292,8 @@ public class CommandRegistry {
             long usedMem = rt.totalMemory() - rt.freeMemory();
             int dbKeys = ctx.storage().dbsize();
             int expires = ctx.storage().expiresCount();
+            int osThreads = java.lang.management.ManagementFactory.getThreadMXBean().getThreadCount();
+            boolean vtOn = ctx.config().concurrencyMode().name().equals("VIRTUAL_THREADS");
 
             String info = "# Server\r\n" +
                     "redis_version:7.2.0-minidis-3.0\r\n" +
@@ -303,7 +305,10 @@ public class CommandRegistry {
                     "uptime_in_seconds:" + m.uptimeSeconds() + "\r\n" +
                     "\r\n# Concurrency\r\n" +
                     "concurrency_mode:" + ctx.config().concurrencyMode().label() + "\r\n" +
-                    "virtual_threads_enabled:" + (ctx.config().concurrencyMode().name().equals("VIRTUAL_THREADS") ? "1" : "0") + "\r\n" +
+                    "virtual_threads_enabled:" + (vtOn ? "1" : "0") + "\r\n" +
+                    "active_virtual_threads:" + (vtOn ? m.getActiveConnections() : 0) + "\r\n" +
+                    "peak_virtual_threads:" + (vtOn ? m.getPeakConnections() : 0) + "\r\n" +
+                    "os_platform_threads:" + osThreads + "\r\n" +
                     "lock_stripes:" + ctx.storage().stripeCount() + "\r\n" +
                     "lock_free_read_hits:" + m.getLockFreeReadHits() + "\r\n" +
                     "\r\n# Clients\r\n" +

@@ -32,7 +32,7 @@ import java.util.List;
  */
 public class ClientConnection implements Runnable {
 
-    private static final int INITIAL_BUFFER_SIZE = 32 * 1024;
+    private static final int INITIAL_BUFFER_SIZE = 4 * 1024; // 4 KB per conn (~8 KB total -> 1,000 conns = ~8 MB!), auto-grows on large payloads
     private static final int MAX_BUFFER_SIZE = RespParser.MAX_BULK_LENGTH + 1024;
 
     private final Socket socket;

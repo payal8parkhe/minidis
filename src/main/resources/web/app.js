@@ -22,6 +22,7 @@
     const wireText = document.getElementById('wire-text');
 
     const COMMAND_HINTS = [
+        'CONNECT', 'TRAFFIC', 'DISCONNECT',
         'PING', 'ECHO', 'INFO', 'DBSIZE', 'KEYS', 'SCAN', 'TYPE', 'TTL', 'PTTL', 'EXPIRE', 'PEXPIRE', 'PERSIST', 'DEL', 'EXISTS', 'RENAME', 'FLUSHDB', 'TIME',
         'SET', 'GET', 'MSET', 'MGET', 'SETNX', 'SETEX', 'GETDEL', 'APPEND', 'STRLEN', 'INCR', 'DECR', 'INCRBY', 'DECRBY', 'INCRBYFLOAT',
         'LPUSH', 'RPUSH', 'LPOP', 'RPOP', 'LRANGE', 'LLEN', 'LINDEX', 'LSET',
@@ -138,7 +139,7 @@
             const s = await (await fetch('/api/stats')).json();
             tcpPort = s.tcpPort;
             document.getElementById('header-meta').textContent =
-                `:${s.tcpPort} · ${s.mode} · ${s.cpuCores} cores · ${s.dbSize} keys · ${s.currentOpsPerSec.toLocaleString()} ops/s`;
+                `:${s.tcpPort} · ${s.mode} · ${s.activeConnections} vthreads / ${s.activeJvmThreads} OS threads · ${s.dbSize} keys · ${s.currentOpsPerSec.toLocaleString()} ops/s`;
             document.getElementById('st-cmds').textContent = s.totalCommands.toLocaleString();
             document.getElementById('st-lat').textContent = `${s.p50Micros}/${s.p99Micros}µs`;
             document.getElementById('st-mem').textContent = `${s.usedMemoryMb}M`;
