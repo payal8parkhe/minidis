@@ -107,13 +107,3 @@ docker compose up -d
 ./scripts/benchmark-vs-redis.sh        # Linux / macOS
 .\scripts\benchmark-vs-redis.ps1       # Windows PowerShell
 ```
-
----
-
-## Deploying on Render
-
-The repository includes [`Dockerfile`](Dockerfile) and [`render.yaml`](render.yaml) tuned for Render's 512 MB free tier (`-XX:MaxRAMPercentage=60.0 -Xss256k`, automatic `$PORT` binding, `/api/health` check):
-
-1. Push this repository to GitHub.
-2. In Render Dashboard: **New +** → **Blueprint** → select the repository.
-3. Render builds the multi-stage JDK 21 Docker image and serves the live Console and Benchmark UI over HTTPS.
