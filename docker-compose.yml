@@ -1,0 +1,22 @@
+services:
+  minidis:
+    build: .
+    container_name: minidis-server
+    ports:
+      - "6380:6380"   # Redis RESP2 TCP protocol (redis-cli -p 6380)
+      - "8080:8080"   # Minidis Live Studio Web UI & Benchmark Lab
+    environment:
+      PORT: "8080"
+      MINIDIS_TCP_PORT: "6380"
+      MINIDIS_MODE: "virtual-threads"
+      REDIS_COMPARE_HOST: "redis"
+      REDIS_COMPARE_PORT: "6379"
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis-baseline
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"

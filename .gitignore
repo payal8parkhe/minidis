@@ -5,3 +5,5 @@ target/
 *.iml
 .vscode/
 .DS_Store
+INTERVIEW_GUIDE.md
+

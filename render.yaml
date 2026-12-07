@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: minidis-live-studio
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: MINIDIS_TCP_PORT
+        value: "6380"
+      - key: MINIDIS_MODE
+        value: "virtual-threads"

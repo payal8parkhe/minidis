@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minidis</title>
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="shell">
+    <header class="header">
+        <div class="header-left">
+            <span class="wordmark">minidis</span>
+            <span class="meta-inline" id="header-meta">:6380 · virtual-threads</span>
+        </div>
+        <nav class="nav" role="tablist">
+            <button class="nav-btn active" data-tab="console">Console</button>
+            <button class="nav-btn" data-tab="bench">Benchmark</button>
+        </nav>
+    </header>
+
+    <!-- 1. CONSOLE + KEYSPACE -->
+    <main id="tab-console" class="panel active">
+        <div class="console-layout">
+            <section class="pane terminal-pane">
+                <div class="pane-bar">
+                    <span class="pane-title">RESP2 Console</span>
+                    <div class="examples">
+                        <button class="link-cmd" data-cmd="PING">PING</button>
+                        <button class="link-cmd" data-cmd="INFO">INFO</button>
+                        <button class="link-cmd" data-cmd="ZREVRANGE leaderboard:global 0 -1 WITHSCORES">ZREVRANGE</button>
+                        <button class="link-cmd" data-cmd="HGETALL user:1001">HGETALL</button>
+                        <button class="link-cmd muted" id="btn-clear">clear</button>
+                    </div>
+                </div>
+
+                <div class="term-log" id="cli-terminal">
+                    <div id="cli-output"></div>
+                    <div class="term-active-line">
+                        <span class="prompt" id="cli-prompt">127.0.0.1:6380&gt;</span>
+                        <input type="text" id="cli-input" autocomplete="off" spellcheck="false" autofocus>
+                    </div>
+                </div>
+
+                <div class="wire-strip" id="wire-strip">
+                    <span class="wire-label">wire</span>
+                    <span class="wire-text" id="wire-text">ready</span>
+                </div>
+            </section>
+
+            <aside class="pane keys-pane">
+                <div class="pane-bar">
+                    <span class="pane-title">Keys <span class="muted" id="keys-count">(0)</span></span>
+                    <button class="link-cmd" id="btn-refresh-keys">refresh</button>
+                </div>
+                <div class="keys-list" id="keys-list"></div>
+                <div class="stats-footer" id="stats-footer">
+                    <span>cmds: <strong id="st-cmds">0</strong></span>
+                    <span>p50/p99: <strong id="st-lat">0/0µs</strong></span>
+                    <span>mem: <strong id="st-mem">--</strong></span>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- 2. BENCHMARK (PERSISTENT KEEP-ALIVE CONNECTIONS) -->
+    <main id="tab-bench" class="panel">
+        <section class="pane">
+            <div class="pane-bar">
+                <span class="pane-title">Persistent-Connection Concurrency Benchmark</span>
+                <span class="muted" id="bench-env">keep-alive sockets · virtual-threads vs nio-event-loop vs platform-pool</span>
+            </div>
+
+            <div class="controls-row">
+                <label>Workload
+                    <select id="bench-workload">
+                        <option value="MIXED" selected>MIXED (80% GET / 20% SET)</option>
+                        <option value="GET">GET (lock-free reads)</option>
+                        <option value="SET">SET (512-stripe writes)</option>
+                        <option value="INCR">INCR (atomic counters)</option>
+                        <option value="HASH">HASH (HSET / HGET)</option>
+                        <option value="ZSET">ZSET (sorted sets)</option>
+                    </select>
+                </label>
+                <label>Keep-Alive Clients
+                    <select id="bench-clients">
+                        <option value="32">32</option>
+                        <option value="64" selected>64</option>
+                        <option value="128">128</option>
+                    </select>
+                </label>
+                <label>Ops / Client
+                    <select id="bench-ops">
+                        <option value="500" selected>500</option>
+                        <option value="1000">1000</option>
+                    </select>
+                </label>
+                <label>Pipeline
+                    <select id="bench-pipeline">
+                        <option value="8">8</option>
+                        <option value="16" selected>16</option>
+                        <option value="32">32</option>
+                    </select>
+                </label>
+                <button class="btn" id="btn-run-bench">Run</button>
+            </div>
+
+            <div class="bench-body" id="bench-results">
+                <div class="empty">Runs real keep-alive TCP sockets (like production Jedis/Lettuce pools) across all 3 engines on this host.</div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
